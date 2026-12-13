@@ -1749,7 +1749,7 @@ async function share() {
       <b>Брось вызов другу</b>
       ${src ? `<img src="${src}" alt="Карточка с результатом">` : ""}
       <div class="share-btns">
-        <button id="sh-native" hidden>Поделиться</button>
+        <button id="sh-native">Поделиться</button>
         ${src ? '<button id="sh-dl" class="alt">Скачать картинку</button>' : ""}
         <button id="sh-copy" class="alt">Скопировать ссылку</button>
       </div>
@@ -1769,7 +1769,7 @@ async function share() {
       l.click();
       l.remove();
     };
-  $("#sh-copy").onclick = async () => {
+  let copy = async (btn) => {
     let done = false;
     try {
       await navigator.clipboard.writeText(text + " " + url);
@@ -1785,25 +1785,26 @@ async function share() {
       } catch {}
       t.remove();
     }
-    $("#sh-copy").textContent = done ? "Ссылка скопирована ✓" : "Не вышло — скопируй вручную";
+    btn.textContent = done ? "Ссылка скопирована ✓" : "Не вышло — скопируй вручную";
     if (!done) prompt("Скопируй ссылку:", text + " " + url);
   };
-  // Системное «Поделиться»: с картинкой, если браузер умеет, иначе ссылкой.
-  if (navigator.share) {
-    let nb = $("#sh-native");
-    nb.hidden = false;
-    let file = null;
-    if (c && navigator.canShare)
-      c.toBlob((bl) => {
-        if (!bl) return;
-        let f = new File([bl], "duel-s-dedushkoy.png", { type: "image/png" });
-        if (navigator.canShare({ files: [f] })) file = f;
-      }, "image/png");
-    nb.onclick = () =>
-      navigator
-        .share(file ? { files: [file], text: text + " " + url } : { title: "Шахматная дуэль с дедушкой", text, url })
-        .catch(() => {});
-  }
+  $("#sh-copy").onclick = () => copy($("#sh-copy"));
+  // Системное «Поделиться»: с картинкой, если браузер умеет; иначе ссылкой;
+  // где системного меню нет (компьютер), копируем ссылку.
+  let nb = $("#sh-native"),
+    file = null;
+  if (c && navigator.share && navigator.canShare)
+    c.toBlob((bl) => {
+      if (!bl) return;
+      let f = new File([bl], "duel-s-dedushkoy.png", { type: "image/png" });
+      if (navigator.canShare({ files: [f] })) file = f;
+    }, "image/png");
+  nb.onclick = () => {
+    if (!navigator.share) return copy(nb);
+    navigator
+      .share(file ? { files: [file], text: text + " " + url } : { title: "Шахматная дуэль с дедушкой", text, url })
+      .catch((e) => e?.name !== "AbortError" && copy(nb));
+  };
 }
 function finish() {
   scrollTop();
