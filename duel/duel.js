@@ -931,22 +931,6 @@ header {
 .share-btns #sh-native {
   flex-basis: 100%;
 }
-.sh {
-  display: block;
-  border-radius: 12px;
-  color: #fff;
-  text-decoration: none;
-  font: bold 15px Arial;
-}
-.sh.tg {
-  background: #2aa3df;
-}
-.sh.wa {
-  background: #25b257;
-}
-.sh.vk {
-  background: #0077ff;
-}
 .share-tip {
   text-transform: none;
   letter-spacing: 0;
@@ -1756,8 +1740,7 @@ async function share() {
   b.textContent = "Бросить вызов другу";
   let url = shareUrl(),
     text = shareText(),
-    src = c ? c.toDataURL("image/png") : "",
-    q = encodeURIComponent;
+    src = c ? c.toDataURL("image/png") : "";
   $(".share-modal")?.remove();
   $("section").insertAdjacentHTML(
     "beforeend",
@@ -1767,11 +1750,6 @@ async function share() {
       ${src ? `<img src="${src}" alt="Карточка с результатом">` : ""}
       <div class="share-btns">
         <button id="sh-native" hidden>Поделиться</button>
-        <a class="sh tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${q(url)}&text=${q(text)}">Telegram</a>
-        <a class="sh wa" target="_blank" rel="noopener" href="https://wa.me/?text=${q(text + " " + url)}">WhatsApp</a>
-        <a class="sh vk" target="_blank" rel="noopener" href="https://vk.com/share.php?url=${q(url)}&title=${q(text)}">ВКонтакте</a>
-      </div>
-      <div class="share-btns">
         ${src ? '<button id="sh-dl" class="alt">Скачать картинку</button>' : ""}
         <button id="sh-copy" class="alt">Скопировать ссылку</button>
       </div>
