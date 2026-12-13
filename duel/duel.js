@@ -822,6 +822,57 @@ header {
   color: var(--wine);
   letter-spacing: -0.02em;
 }
+/* Правки финала: просторнее карточки, выделенные цифры */
+.hot-chip {
+  background: #fff0d6 !important;
+  border-color: #e0a64a !important;
+  color: #7a3d12 !important;
+  font-weight: bold;
+}
+.traps {
+  gap: 12px;
+}
+.trap {
+  padding: 12px 15px;
+  row-gap: 4px;
+  line-height: 1.4;
+}
+.trap i {
+  grid-column: 1 / -1;
+  font-style: normal;
+  font-size: 13px;
+  color: #8a4a17;
+}
+.trap span {
+  margin-top: 2px;
+}
+.course {
+  gap: 8px;
+  margin: 16px 0;
+}
+.proof.small {
+  margin: 2px 0;
+  padding: 10px 14px;
+  background: #fff3dc;
+  border-radius: 12px;
+  border: 1px solid #ecc98c;
+}
+.proof.small b {
+  font-size: 26px;
+}
+.share-box {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.share-box textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  font: 14px Arial;
+  border: 1px solid #dec69f;
+  border-radius: 8px;
+}
 </style><section><main><header><button id="sound" class="alt" aria-label="Звук включён">🔊</button></header><article></article></main></section>`;
 const $ = (s) => root.querySelector(s),
   a = $("article"),
@@ -877,8 +928,8 @@ const lessons = [
       o: [["d1", "red"], ["f1", "red"], ["d2", "red"], ["f2", "red"]],
     },
     {
-      t: "В чём ловушка. Я съел пешку e5, а потом пешку f7 с вилкой ладье и ферзю. Пока мой конь собирал добычу, твой ферзь ворвался к моему королю. Правило: прежде чем брать «бесплатную» пешку, спроси себя, почему её отдают.",
-      a: [["f7", "d8", "red"], ["f7", "h8", "red"]],
+      t: "В чём ловушка. Я съел пешку e5, а потом пешку f7 — с вилкой: конь напал на ладью h8 и на твоего ферзя, который тогда стоял на g5. Пока мой конь собирал добычу, твой ферзь ворвался к моему королю. Правило: прежде чем брать «бесплатную» пешку, спроси себя, почему её отдают.",
+      a: [["f7", "h8", "red"], ["f7", "g5", "red"]],
     },
   ],
   [
@@ -901,10 +952,10 @@ const lessons = [
 ];
 // Карточки на финальном экране: как поймать соперника и как не попасться самому.
 const rules = [
-  "Поймать: ферзь и слон вместе бьют по f7. Не попасться: защищай f7, пока не развил фигуры.",
-  "Поймать: отдай пешку и жди жадности. Не попасться: прежде чем брать «подарок», ищи подвох.",
-  "Поймать: связка на ферзя не держит фигуру. Не попасться: прежде чем брать ферзя, проверь все шахи.",
-];
+  "Пункт f7 в начале партии защищает только король. Не оставляй его без защиты.",
+  "Соперник отдаёт пешку даром? Сначала ищи подвох, потом бери.",
+  "Прежде чем брать ферзя, проверь все шахи соперника.",
+]
 let busy = false,
   temp = null,
   mark = null, // последний ход для подсветки, когда он не из q.m
@@ -1003,9 +1054,8 @@ function home() {
       <div><small>Шахматная дуэль с дедушкой</small>
       <h1>Поставишь мне<br><em>три мата?</em></h1>
       <p>Самые обидные поражения — за 10 ходов, когда даже не понял, что случилось. Почти всегда это известная ловушка. Сыграем три из них, пока чай не остыл? Ты ловишь, я попадаюсь.</p>
-      <div class="chips"><span>3 партии · ≈ 3 минуты</span><span>Без регистрации</span><span>2,8 млн попались на Lichess</span></div>
-      <div class="actions"></div>
-      <div class="caption">★ За мат с первой попытки без подсказок</div></div><img src="${G.welcome}" alt="Индийский дедушка"></div>`;
+      <div class="chips"><span>3 партии · ≈ 3 минуты</span><span class="hot-chip">🔥 2,8 млн попались на Lichess</span></div>
+      <div class="actions"></div></div><img src="${G.welcome}" alt="Индийский дедушка"></div>`;
   choices([
     ["Ну держись, дедушка!", (t) => question(t, "Вот это настрой! ")],
     [
@@ -1489,27 +1539,64 @@ const chapters = ["Глава 1 · Мат в первые ходы", "Глава
 // Explorer, все рейтинговые партии, декабрь 2026): Кf6, Кxf7, Сxd1.
 const fell = [1805523, 1012779, 3095];
 const num = (x) => x.toLocaleString("ru-RU");
+// «2 раза», «5 раз»: число и правильное слово.
+const times = (x) =>
+  num(x) + (x % 10 >= 2 && x % 10 <= 4 && (x % 100 < 12 || x % 100 > 14) ? " раза" : " раз");
 // Вывод по результату: боль взрослого любителя и что из курса её снимает.
 function diagnosis() {
   if (score === 3)
     return "Ты видишь мат сразу. Но в партии опасность в другом: ловушку поставят тебе, а ты не заметишь. В курсе каждую ловушку ты сначала ставишь сам, а потом учишься не попадаться.";
   if (shown.some(Boolean))
-    return "Не расстраивайся: эти ловушки кажутся простыми, только когда их уже знаешь. Миллионы игроков узнали о них, проиграв партию. Лучше узнать их на тренажёре, чем в своей партии.";
+    return "Не расстраивайся: эти ловушки кажутся простыми, только когда их уже знаешь. Миллионы игроков узнали о них, проиграв партию. Лучше узнать их на тренажёре, чем в реальной партии.";
   return "Ты находишь мат, когда знаешь, где искать. В настоящей партии подсказок не будет. В курсе они постепенно убираются, и в конце урока ты ставишь ловушку по памяти.";
 }
 const matesText = (n) => ["ни одного мата", "1 мат", "2 мата", "3 мата"][n];
+// Вызов другу: системное меню «Поделиться», иначе копирование ссылки,
+// а если и оно запрещено (встроенные браузеры) — показать ссылку, чтобы скопировать вручную.
 async function share() {
   let url = new URL(location.href);
   url.hash = "";
   url.searchParams.set("utm_source", "quiz_share");
-  let text = `Я поставил дедушке ${matesText(score)} из 3 в шахматной дуэли. Сможешь лучше?`;
-  try {
-    if (navigator.share) await navigator.share({ title: "Шахматная дуэль с дедушкой", text, url: url.href });
-    else {
-      await navigator.clipboard.writeText(text + " " + url.href);
-      $("#share").textContent = "Ссылка скопирована ✓";
+  let text = `Я поставил дедушке ${matesText(score)} из 3 в шахматной дуэли. Сможешь лучше?`,
+    full = text + " " + url.href,
+    b = $("#share");
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Шахматная дуэль с дедушкой", text, url: url.href });
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // человек сам закрыл меню
     }
+  }
+  try {
+    await navigator.clipboard.writeText(full);
+    b.textContent = "Ссылка скопирована ✓";
+    return;
   } catch {}
+  let t = document.createElement("textarea");
+  t.value = full;
+  t.setAttribute("readonly", "");
+  t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(t);
+  t.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {}
+  t.remove();
+  if (ok) {
+    b.textContent = "Ссылка скопирована ✓";
+    return;
+  }
+  $(".share-box")?.remove();
+  b.closest(".pair").insertAdjacentHTML(
+    "afterend",
+    '<div class="share-box">Скопируй и отправь другу:<textarea readonly rows="3"></textarea></div>',
+  );
+  let box = $(".share-box textarea");
+  box.value = full;
+  box.focus();
+  box.select();
 }
 function finish() {
   scrollTop();
@@ -1522,10 +1609,10 @@ function finish() {
       <div class="traps">${names
         .map(
           (v, j) =>
-            `<div class="trap ${miss[j] ? "" : "ok"}"><b>${miss[j] ? (shown[j] ? "С дедушкой" : "С подсказкой") : "★ Сам"}</b><strong>${v}</strong><em>${chapters[j]} · на Lichess попались ${num(fell[j])} раз</em><span>${rules[j]}</span></div>`,
+            `<div class="trap ${miss[j] ? "" : "ok"}"><b>${miss[j] ? (shown[j] ? "С дедушкой" : "С подсказкой") : "★ Сам"}</b><strong>${v}</strong><em>${chapters[j]}</em><i>🔥 На Lichess попались ${times(fell[j])}</i><span>${rules[j]}</span></div>`,
         )
         .join("")}</div>
-      <div class="course"><strong>Перестань проигрывать в дебюте за 10 ходов</strong><span>Курс «Ловушки, которые работают»: 41 ловушка в 5 главах, тренажёр прямо в браузере. Каждую ловушку сначала ставишь сам, потом учишься не попадаться.</span><span>В ловушки курса на Lichess попались 22 919 365 раз. Тебе осталось узнать ещё 38.</span></div>
+      <div class="course"><strong>Перестань проигрывать в дебюте за 10 ходов</strong><span>Курс «Ловушки, которые работают»: 41 ловушка в 5 главах. Каждую ловушку сначала ставишь сам, потом учишься не попадаться.</span><div class="proof small"><b>🔥 22 919 365 раз</b>игроки на Lichess попались в ловушки курса</div><span>Тебе осталось узнать ещё 38.</span></div>
       <a class="go" href="${link(score)}">Показать 41 ловушку →</a>
       <div class="pair">${btn("Бросить вызов другу", "share", true)}${btn("Сыграть ещё раз", "again", true)}</div></div><img src="${score === 3 ? G.excited : G.teaching}" alt=""></div>`;
   on("again", home);
