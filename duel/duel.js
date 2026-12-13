@@ -873,6 +873,86 @@ header {
   border: 1px solid #dec69f;
   border-radius: 8px;
 }
+/* Окно «Брось вызов другу» */
+.share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #2a1a10b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  animation: appear 0.2s ease-out;
+}
+.share-in {
+  position: relative;
+  background: #fbf3e4;
+  border-radius: 18px;
+  padding: 18px;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.share-in > b {
+  font: bold 22px Georgia;
+}
+.share-in img {
+  width: 100%;
+  max-height: 46svh;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px #4d291230;
+}
+.share-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff9ed;
+  color: #842338;
+  border: 1px solid #dec69f;
+}
+.share-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.share-btns > * {
+  flex: 1 1 30%;
+  padding: 12px 8px;
+}
+.share-btns #sh-native {
+  flex-basis: 100%;
+}
+.sh {
+  display: block;
+  border-radius: 12px;
+  color: #fff;
+  text-decoration: none;
+  font: bold 15px Arial;
+}
+.sh.tg {
+  background: #2aa3df;
+}
+.sh.wa {
+  background: #25b257;
+}
+.sh.vk {
+  background: #0077ff;
+}
+.share-tip {
+  text-transform: none;
+  letter-spacing: 0;
+  font: 12px Arial;
+  color: #8a6a48;
+}
 </style><section><main><header><button id="sound" class="alt" aria-label="Звук включён">🔊</button></header><article></article></main></section>`;
 const $ = (s) => root.querySelector(s),
   a = $("article"),
@@ -1551,52 +1631,201 @@ function diagnosis() {
   return "Ты находишь мат, когда знаешь, где искать. В настоящей партии подсказок не будет. В курсе они постепенно убираются, и в конце урока ты ставишь ловушку по памяти.";
 }
 const matesText = (n) => ["ни одного мата", "1 мат", "2 мата", "3 мата"][n];
-// Вызов другу: системное меню «Поделиться», иначе копирование ссылки,
-// а если и оно запрещено (встроенные браузеры) — показать ссылку, чтобы скопировать вручную.
-async function share() {
+// Вызов другу, как сертификат в курсе: карточка-картинка с результатом
+// и окно с кнопками «Поделиться», мессенджеры, «Скачать», «Скопировать ссылку».
+function shareUrl() {
   let url = new URL(location.href);
   url.hash = "";
   url.searchParams.set("utm_source", "quiz_share");
-  let text = `Я поставил дедушке ${matesText(score)} из 3 в шахматной дуэли. Сможешь лучше?`,
-    full = text + " " + url.href,
-    b = $("#share");
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: "Шахматная дуэль с дедушкой", text, url: url.href });
-      return;
-    } catch (e) {
-      if (e && e.name === "AbortError") return; // человек сам закрыл меню
-    }
+  return url.href;
+}
+const shareText = () =>
+  `Мой результат в шахматной дуэли с дедушкой: ${score ? matesText(score) : "0 матов"} из 3. Сможешь лучше?`;
+const loadImg = (src) =>
+  new Promise((ok) => {
+    let i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => ok(null);
+    i.src = src;
+  });
+// Перенос строки по ширине; возвращает y после последней строки.
+function wrap(x, text, left, y, width, lh) {
+  let line = "";
+  for (let w of text.split(" ")) {
+    let t = line ? line + " " + w : w;
+    if (x.measureText(t).width > width && line) {
+      x.fillText(line, left, y);
+      y += lh;
+      line = w;
+    } else line = t;
   }
-  try {
-    await navigator.clipboard.writeText(full);
-    b.textContent = "Ссылка скопирована ✓";
-    return;
-  } catch {}
-  let t = document.createElement("textarea");
-  t.value = full;
-  t.setAttribute("readonly", "");
-  t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-  document.body.append(t);
-  t.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {}
-  t.remove();
-  if (ok) {
-    b.textContent = "Ссылка скопирована ✓";
-    return;
+  x.fillText(line, left, y);
+  return y + lh;
+}
+async function card() {
+  const W = 1080,
+    H = 1350,
+    c = document.createElement("canvas"),
+    x = c.getContext("2d"),
+    wine = "#842338",
+    serif = "Georgia, 'Times New Roman', serif",
+    sans = "Arial, Helvetica, sans-serif";
+  c.width = W;
+  c.height = H;
+  let g = x.createRadialGradient(780, 380, 40, 700, 450, 900);
+  g.addColorStop(0, "#f6dfb4");
+  g.addColorStop(1, "#fbf3e4");
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+  // Лёгкая шахматная сетка в углу.
+  x.save();
+  x.globalAlpha = 0.07;
+  x.fillStyle = "#52301f";
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) x.fillRect(W - 360 + i * 60, j * 60, 60, 60);
+  x.restore();
+  // Портрет дедушки справа.
+  let img = await loadImg(score === 3 ? G.excited : G.laughing);
+  if (img) {
+    let h = 700,
+      w = (img.width / img.height) * h;
+    x.drawImage(img, W - w - 10, 70, w, h);
   }
-  $(".share-box")?.remove();
-  b.closest(".pair").insertAdjacentHTML(
-    "afterend",
-    '<div class="share-box">Скопируй и отправь другу:<textarea readonly rows="3"></textarea></div>',
+  x.textBaseline = "alphabetic";
+  x.fillStyle = wine;
+  x.font = `bold 30px ${sans}`;
+  x.fillText("ШАХМАТНАЯ ДУЭЛЬ С ДЕДУШКОЙ", 70, 120);
+  x.fillStyle = "#372317";
+  x.font = `bold 64px ${serif}`;
+  x.fillText("Мой счёт", 70, 230);
+  x.fillText("в дуэли", 70, 305);
+  x.fillStyle = wine;
+  x.font = `bold ${score ? 150 : 110}px ${serif}`;
+  x.fillText(score ? matesText(score) : "0 матов", 64, score ? 450 : 430);
+  x.fillStyle = "#372317";
+  x.font = `bold 64px ${serif}`;
+  x.fillText("из трёх", 70, 540);
+  x.font = `80px ${serif}`;
+  for (let i = 0; i < 3; i++) {
+    x.fillStyle = i < score ? "#d79a22" : "#dcc7a3";
+    x.fillText("★", 70 + i * 95, 660);
+  }
+  // Три ловушки.
+  let y = 800;
+  x.fillStyle = "#fffaf0";
+  x.strokeStyle = "#e1c79d";
+  x.lineWidth = 3;
+  x.beginPath();
+  x.roundRect(50, y - 60, W - 100, 330, 28);
+  x.fill();
+  x.stroke();
+  names.forEach((v, j) => {
+    let ok = !miss[j];
+    x.fillStyle = ok ? "#5f8f3c" : "#a07a4f";
+    x.font = `bold 44px ${sans}`;
+    x.fillText(ok ? "✓" : "•", 90, y + 20);
+    x.fillStyle = "#372317";
+    x.font = `bold 44px ${serif}`;
+    x.fillText(v, 150, y + 20);
+    x.fillStyle = "#8a6a48";
+    x.font = `28px ${sans}`;
+    x.fillText(ok ? "сам" : shown[j] ? "с дедушкой" : "с подсказкой", 150, y + 60);
+    y += 100;
+  });
+  x.fillStyle = "#7a3d12";
+  x.font = `bold 34px ${sans}`;
+  wrap(x, `🔥 На Lichess в эти ловушки попались ${num(fell.reduce((p, q) => p + q))} раз`, 70, 1160, W - 140, 44);
+  // Вызов внизу.
+  x.fillStyle = wine;
+  x.beginPath();
+  x.roundRect(50, 1215, W - 100, 100, 24);
+  x.fill();
+  x.fillStyle = "#fff";
+  x.font = `bold 44px ${sans}`;
+  x.textAlign = "center";
+  x.fillText("Сможешь лучше? Сыграй с дедушкой →", W / 2, 1280);
+  x.textAlign = "left";
+  return c;
+}
+async function share() {
+  let b = $("#share");
+  b.textContent = "Готовлю картинку…";
+  let c;
+  try {
+    c = await card();
+  } catch {}
+  b.textContent = "Бросить вызов другу";
+  let url = shareUrl(),
+    text = shareText(),
+    src = c ? c.toDataURL("image/png") : "",
+    q = encodeURIComponent;
+  $(".share-modal")?.remove();
+  $("section").insertAdjacentHTML(
+    "beforeend",
+    `<div class="share-modal"><div class="share-in">
+      <button class="share-x" aria-label="Закрыть">✕</button>
+      <b>Брось вызов другу</b>
+      ${src ? `<img src="${src}" alt="Карточка с результатом">` : ""}
+      <div class="share-btns">
+        <button id="sh-native" hidden>Поделиться</button>
+        <a class="sh tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${q(url)}&text=${q(text)}">Telegram</a>
+        <a class="sh wa" target="_blank" rel="noopener" href="https://wa.me/?text=${q(text + " " + url)}">WhatsApp</a>
+        <a class="sh vk" target="_blank" rel="noopener" href="https://vk.com/share.php?url=${q(url)}&title=${q(text)}">ВКонтакте</a>
+      </div>
+      <div class="share-btns">
+        ${src ? '<button id="sh-dl" class="alt">Скачать картинку</button>' : ""}
+        <button id="sh-copy" class="alt">Скопировать ссылку</button>
+      </div>
+      ${src ? '<small class="share-tip">На телефоне можно нажать на картинку и удерживать, чтобы сохранить её.</small>' : ""}
+    </div></div>`,
   );
-  let box = $(".share-box textarea");
-  box.value = full;
-  box.focus();
-  box.select();
+  let m = $(".share-modal"),
+    close = () => m.remove();
+  m.onclick = (e) => e.target === m && close();
+  $(".share-x").onclick = close;
+  if (src)
+    $("#sh-dl").onclick = () => {
+      let l = document.createElement("a");
+      l.href = src;
+      l.download = "duel-s-dedushkoy.png";
+      document.body.append(l);
+      l.click();
+      l.remove();
+    };
+  $("#sh-copy").onclick = async () => {
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(text + " " + url);
+      done = true;
+    } catch {
+      let t = document.createElement("textarea");
+      t.value = text + " " + url;
+      t.style.cssText = "position:fixed;top:0;opacity:0";
+      document.body.append(t);
+      t.select();
+      try {
+        done = document.execCommand("copy");
+      } catch {}
+      t.remove();
+    }
+    $("#sh-copy").textContent = done ? "Ссылка скопирована ✓" : "Не вышло — скопируй вручную";
+    if (!done) prompt("Скопируй ссылку:", text + " " + url);
+  };
+  // Системное «Поделиться»: с картинкой, если браузер умеет, иначе ссылкой.
+  if (navigator.share) {
+    let nb = $("#sh-native");
+    nb.hidden = false;
+    let file = null;
+    if (c && navigator.canShare)
+      c.toBlob((bl) => {
+        if (!bl) return;
+        let f = new File([bl], "duel-s-dedushkoy.png", { type: "image/png" });
+        if (navigator.canShare({ files: [f] })) file = f;
+      }, "image/png");
+    nb.onclick = () =>
+      navigator
+        .share(file ? { files: [file], text: text + " " + url } : { title: "Шахматная дуэль с дедушкой", text, url })
+        .catch(() => {});
+  }
 }
 function finish() {
   scrollTop();
